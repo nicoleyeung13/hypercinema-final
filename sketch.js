@@ -7,34 +7,9 @@
 // Frames live in assets/frames/sNN/0001.jpg … and SCENE_FRAMES (in frames.js) lists which ones each scene plays.
 // Footage always plays at its real speed (FPS frames per second), never faster.
 
-// ---------- scenes ----------
-// type:
-//   hold  - hold every key in `keys` together; footage plays while held
-//   swing - hold the key to play forward; let go and it plays backward (a door closing)
-//   alt   - alternate between the keys (← → ← →); each switch plays a little more
-//   tap   - press the key again and again; each press plays a little more
-//   seq   - press the keys in order, round and round; each right key plays a little more
-// (named KEY_… so they don't clash with p5's own LEFT / RIGHT / UP / DOWN constants)
-const KEY_UP = 38, KEY_DOWN = 40, KEY_LEFT = 37, KEY_RIGHT = 39, SPACE = 32;
-const K = c => c.charCodeAt(0);
+// The scenes, their keys, FPS and START_TIME are in scenes.js.
 
-const SCENES = [
-  { caption: 'open the fridge',       type: 'swing', keys: [KEY_UP] },
-  { caption: 'two eggs',              type: 'hold',  keys: [K('E'), K('G')] },
-  { caption: 'whisk',                 type: 'alt',   keys: [KEY_LEFT, KEY_RIGHT] },
-  { caption: 'chop the spring onion', type: 'tap',   keys: [K('C')] },
-  { caption: 'slice the tomato',      type: 'seq',   keys: [K('T'), K('O'), K('M'), K('A'), K('T'), K('O')] },
-  { caption: 'oil in the pan',        type: 'hold',  keys: [K('O'), K('I'), K('L')] },
-  { caption: 'scramble',              type: 'alt',   keys: [K('A'), K('D')] },
-  { caption: 'the onion sizzles',     type: 'hold',  keys: [K('S')] },
-  { caption: 'stir, and stir',        type: 'seq',   keys: [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT] },
-  { caption: 'everything together',   type: 'hold',  keys: [KEY_LEFT, KEY_RIGHT] },
-  { caption: 'dinner',                type: 'hold',  keys: [SPACE] },
-];
-
-const START_TIME = 10;     // seconds per scene on the first day
 const CUT_MS = 900;        // black between scenes
-const FPS = 8;             // frames per second of footage (must match how the frames were extracted)
 const PRESS_SECONDS = 0.4; // footage one correct press plays
 const MAX_AHEAD = 1.0;     // presses can bank at most this many seconds of footage
 
@@ -303,10 +278,6 @@ function drawKeys(keys, u, nextIdx = -1) {
     text(keyLabel(k.code), k.x, k.y + (down ? depth - 2 * u : 0) - 2 * u);
   });
   rectMode(CORNER);
-}
-
-function keyLabel(c) {
-  return { 38: '↑', 40: '↓', 37: '←', 39: '→', 32: 'space' }[c] || String.fromCharCode(c);
 }
 
 function drawShade(u) {

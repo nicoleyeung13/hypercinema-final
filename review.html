@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>scene review · tomato &amp; egg, again</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #111; color: #ddd; font: 14px/1.45 Helvetica, Arial, sans-serif; }
+    header { padding: 28px 32px 8px; max-width: 1200px; }
+    h1 { font-weight: normal; font-size: 24px; margin: 0 0 6px; color: #fff; }
+    header p { margin: 4px 0; color: #999; max-width: 760px; }
+    a { color: #ccc; }
+    .scene { display: grid; grid-template-columns: minmax(0, 480px) 1fr; gap: 24px; padding: 24px 32px; border-top: 1px solid #2a2a2a; }
+    .viewer { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
+    .viewer img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .viewer .cap { position: absolute; left: 10px; top: 8px; font-size: 12px; color: rgba(255,255,255,.55); }
+    .viewer .over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                    font-size: 13px; color: #fff; background: rgba(0,0,0,.55); letter-spacing: .05em; }
+    .viewer .over.hidden { display: none; }
+    .controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; width: 100%; }
+    .controls button { background: #2b2b2b; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 4px 12px; cursor: pointer; font: inherit; min-width: 64px; }
+    .controls input { flex: 1; accent-color: #ddd; }
+    .time { font-variant-numeric: tabular-nums; color: #999; font-size: 12px; margin-top: 4px; }
+    .info h2 { margin: 0 0 4px; font-weight: normal; font-size: 20px; color: #fff; }
+    .info h2 span { color: #666; margin-right: 10px; }
+    .how { color: #aaa; margin-bottom: 10px; }
+    .keys { display: flex; gap: 6px; margin: 8px 0 12px; }
+    .key { min-width: 40px; height: 40px; padding: 0 10px; border-radius: 6px; background: #333; border: 1px solid #555;
+           box-shadow: 0 3px 0 #1a1a1a; display: flex; align-items: center; justify-content: center; font-size: 17px; color: #eee; }
+    .key.wide { min-width: 140px; font-size: 13px; }
+    .facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: 13px; }
+    .facts dt { color: #777; }
+    .facts dd { margin: 0; }
+    .warn { color: #e0a85a; }
+    .strip { grid-column: 1 / -1; display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; }
+    .thumb { position: relative; flex: 0 0 auto; width: 128px; cursor: pointer; }
+    .thumb img { width: 128px; height: 72px; object-fit: cover; display: block; border-radius: 2px; background: #000; }
+    .thumb .t { font-size: 11px; color: #888; font-variant-numeric: tabular-nums; }
+    .thumb.late img { opacity: .3; }
+    .thumb.late .t { color: #555; }
+    .thumb.cut::before { content: 'day 1 cuts here'; position: absolute; left: -4px; top: -2px; bottom: 14px; border-left: 2px solid #d9534f;
+                         font-size: 10px; color: #d9534f; padding-left: 4px; white-space: nowrap; z-index: 1; }
+    .thumb.cut { margin-left: 8px; }
+    .thumb.cut img { margin-top: 12px; }
+    .thumb.on img { outline: 2px solid #fff; }
+    @media (max-width: 760px) { .scene { grid-template-columns: 1fr; padding: 20px; } header { padding: 20px 20px 4px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>scene review</h1>
+    <p>Every scene in the game, in order: what it's called, which keys play it, and the footage it plays. Press play to watch a scene at the speed the game plays it, or click a thumbnail to jump there.</p>
+    <p>Thumbnails are one second of footage apart. On day 1 each scene lasts <span id="startTime"></span> seconds, so footage past the red line is never seen that day (the dimmed thumbnails). Each later day cuts one second sooner.</p>
+    <p><a href="index.html">back to the game</a></p>
+  </header>
+  <div id="scenes"></div>
+
+  <script src="scenes.js"></script>
+  <script src="frames.js"></script>
+  <script>
+    const HOW = {
+      hold:  'hold these keys down together',
+      swing: 'hold to play forward, let go and it plays backward',
+      alt:   'alternate between these keys',
+      tap:   'tap this key again and again',
+      seq:   'press these keys in order, round and round',
+    };
+    document.getElementById('startTime').textContent = START_TIME;
+
+    const pad = (n, w) => String(n).padStart(w, '0');
+    const path = (si, fileNum) => `assets/frames/s${pad(si + 1, 2)}/${pad(fileNum, 4)}.jpg`;
+    const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+
+    const root = document.getElementById('scenes');
+    const players = [];
+
+    SCENES.forEach((s, si) => {
+      const list = SCENE_FRAMES[si];
+      const n = list.length;
+      const videoTime = k => s.clip[0] + (list[k] - 1) / FPS;   // where frame k is in My Movie 2.mp4
+      const footage = n / FPS;
+      const seen = Math.min(n, START_TIME * FPS);                // frames a player can reach on day 1
+
+      const el = document.createElement('section');
+      el.className = 'scene';
+      el.innerHTML = `
+        <div>
+          <div class="viewer"><img alt=""><div class="cap"></div><div class="over">press play</div></div>
+          <div class="controls"><button>play</button><input type="range" min="0" max="${n - 1}" value="0"></div>
+          <div class="time"></div>
+        </div>
+        <div class="info">
+          <h2><span>${si + 1}</span>${s.caption}</h2>
+          <div class="how">${HOW[s.type]}</div>
+          <div class="keys">${s.keys.map(c => `<div class="key${c === SPACE ? ' wide' : ''}">${keyLabel(c)}</div>`).join('')}</div>
+          <dl class="facts">
+            <dt>footage</dt><dd>${footage.toFixed(1)} s (${n} frames)
+              ${footage > START_TIME ? `<span class="warn">· only the first ${START_TIME} s can be seen on day 1</span>` : ''}</dd>
+            <dt>in the video</dt><dd>${clock(videoTime(0))} – ${clock(videoTime(n - 1))} of My Movie 2.mp4</dd>
+            <dt>frame folder</dt><dd>assets/frames/s${pad(si + 1, 2)}</dd>
+          </dl>
+        </div>
+        <div class="strip"></div>`;
+      root.appendChild(el);
+
+      el.querySelector('.cap').textContent = s.caption;
+      const img = el.querySelector('.viewer img');
+      const over = el.querySelector('.over');
+      const btn = el.querySelector('button');
+      const range = el.querySelector('input');
+      const time = el.querySelector('.time');
+      const strip = el.querySelector('.strip');
+
+      const thumbs = [];
+      for (let k = 0; k < n; k += FPS) {
+        const t = document.createElement('div');
+        t.className = 'thumb' + (k >= seen ? ' late' : '') + (k >= seen && k - FPS < seen ? ' cut' : '');
+        t.innerHTML = `<img loading="lazy" alt="" src="${path(si, list[k])}"><div class="t">${(k / FPS).toFixed(0)} s · ${clock(videoTime(k))}</div>`;
+        t.onclick = () => { stopAll(); show(k); };
+        strip.appendChild(t);
+        thumbs.push(t);
+      }
+
+      let cur = 0, timer = null, cache = null;
+      function show(k) {
+        cur = k;
+        img.src = path(si, list[k]);
+        over.classList.add('hidden');
+        range.value = k;
+        time.textContent = `${(k / FPS).toFixed(1)} s of ${footage.toFixed(1)} s · video ${clock(videoTime(k))}` +
+          (k >= seen ? ' · past the day-1 cut' : '');
+        thumbs.forEach((t, i) => t.classList.toggle('on', i === Math.floor(k / FPS)));
+      }
+      function play() {
+        if (!cache) cache = list.map(f => { const im = new Image(); im.src = path(si, f); return im; });
+        if (cur >= n - 1) cur = 0;
+        btn.textContent = 'pause';
+        const t0 = performance.now() - cur / FPS * 1000;
+        timer = setInterval(() => {
+          const k = Math.floor((performance.now() - t0) / 1000 * FPS);
+          if (k >= n) { stop(); show(n - 1); return; }
+          if (k !== cur) show(k);
+        }, 1000 / FPS / 2);
+      }
+      function stop() { clearInterval(timer); timer = null; btn.textContent = 'play'; }
+      btn.onclick = () => { if (timer) stop(); else { stopAll(); play(); } };
+      range.oninput = () => { stop(); show(+range.value); };
+      players.push({ stop });
+      img.src = path(si, list[0]);
+      time.textContent = `${footage.toFixed(1)} s of footage`;
+    });
+
+    function stopAll() { players.forEach(p => p.stop()); }
+  </script>
+</body>
+</html>

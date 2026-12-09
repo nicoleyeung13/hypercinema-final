@@ -6,4 +6,6 @@ Each step of the recipe is a scene. The footage only moves while you hold or pre
 
 Open `index.html` in a browser to play. Hold space to start.
 
+Open `review.html` to see every scene: its caption, its keys, and the footage it plays, with a marker where day 1 cuts it off. The scene list (captions, keys, which part of the video) is in `scenes.js`.
+
 Made for Hypercinema.
