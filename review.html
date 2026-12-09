@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>scene review · tomato &amp; egg, again</title>
+  <title>scene review · tomato &amp; egg</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #111; color: #ddd; font: 14px/1.45 Helvetica, Arial, sans-serif; }
@@ -36,12 +36,7 @@
     .thumb { position: relative; flex: 0 0 auto; width: 128px; cursor: pointer; }
     .thumb img { width: 128px; height: 72px; object-fit: cover; display: block; border-radius: 2px; background: #000; }
     .thumb .t { font-size: 11px; color: #888; font-variant-numeric: tabular-nums; }
-    .thumb.late img { opacity: .3; }
-    .thumb.late .t { color: #555; }
-    .thumb.cut::before { content: 'time's up here'; position: absolute; left: -4px; top: -2px; bottom: 14px; border-left: 2px solid #d9534f;
                          font-size: 10px; color: #d9534f; padding-left: 4px; white-space: nowrap; z-index: 1; }
-    .thumb.cut { margin-left: 8px; }
-    .thumb.cut img { margin-top: 12px; }
     .thumb.on img { outline: 2px solid #fff; }
     @media (max-width: 760px) { .scene { grid-template-columns: 1fr; padding: 20px; } header { padding: 20px 20px 4px; } }
   </style>
@@ -50,7 +45,7 @@
   <header>
     <h1>scene review</h1>
     <p>Every scene in the game, in order: what it's called, which keys play it, and the footage it plays. Press play to watch a scene at the speed the game plays it, or click a thumbnail to jump there.</p>
-    <p>Thumbnails are one second of footage apart. Each step lasts <span id="startTime"></span> seconds, so footage past the red line is never seen (the dimmed thumbnails).</p>
+    <p>Thumbnails are one second of footage apart. A step lasts until its footage has played to the end.</p>
     <p><a href="index.html">back to the game</a></p>
   </header>
   <div id="scenes"></div>
@@ -65,7 +60,6 @@
       tap:   'tap this key again and again',
       seq:   'press these keys in order, round and round',
     };
-    document.getElementById('startTime').textContent = START_TIME;
 
     const pad = (n, w) => String(n).padStart(w, '0');
     const path = (si, fileNum) => `assets/frames/s${pad(si + 1, 2)}/${pad(fileNum, 4)}.jpg`;
@@ -79,7 +73,6 @@
       const n = list.length;
       const videoTime = k => s.clip[0] + (list[k] - 1) / FPS;   // where frame k is in My Movie 2.mp4
       const footage = n / FPS;
-      const seen = Math.min(n, START_TIME * FPS);                // frames a player can reach in the time
 
       const el = document.createElement('section');
       el.className = 'scene';
@@ -95,7 +88,7 @@
           <div class="keys">${s.keys.map(c => `<div class="key${c === SPACE ? ' wide' : ''}">${keyLabel(c)}</div>`).join('')}</div>
           <dl class="facts">
             <dt>footage</dt><dd>${footage.toFixed(1)} s (${n} frames)
-              ${footage > START_TIME ? `<span class="warn">· only the first ${START_TIME} s can be seen</span>` : ''}</dd>
+              </dd>
             <dt>in the video</dt><dd>${clock(videoTime(0))} – ${clock(videoTime(n - 1))} of My Movie 2.mp4</dd>
             ${s.beats ? `<dt>one key each</dt><dd>${s.beats.map((b, j) => `${keyLabel(s.keys[j % s.keys.length])} → ${(b / FPS).toFixed(1)} s`).join(' · ')}</dd>` : ''}
             <dt>frame folder</dt><dd>assets/frames/s${pad(si + 1, 2)}</dd>
@@ -115,7 +108,7 @@
       const thumbs = [];
       for (let k = 0; k < n; k += FPS) {
         const t = document.createElement('div');
-        t.className = 'thumb' + (k >= seen ? ' late' : '') + (k >= seen && k - FPS < seen ? ' cut' : '');
+        t.className = 'thumb';
         t.innerHTML = `<img loading="lazy" alt="" src="${path(si, list[k])}"><div class="t">${(k / FPS).toFixed(0)} s · ${clock(videoTime(k))}</div>`;
         t.onclick = () => { stopAll(); show(k); };
         strip.appendChild(t);
@@ -128,8 +121,7 @@
         img.src = path(si, list[k]);
         over.classList.add('hidden');
         range.value = k;
-        time.textContent = `${(k / FPS).toFixed(1)} s of ${footage.toFixed(1)} s · video ${clock(videoTime(k))}` +
-          (k >= seen ? ' · past the time limit' : '');
+        time.textContent = `${(k / FPS).toFixed(1)} s of ${footage.toFixed(1)} s · video ${clock(videoTime(k))}`;
         thumbs.forEach((t, i) => t.classList.toggle('on', i === Math.floor(k / FPS)));
       }
       function play() {

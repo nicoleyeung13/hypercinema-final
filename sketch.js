@@ -1,19 +1,22 @@
 // tomato & egg
 // A stop-motion cooking game. Every step only moves while you press the right keys,
-// and every step ends after START_TIME seconds whether you finish or not.
+// and a step ends once its footage has played to the end. There is no time limit.
 // You cook dinner once, step by step, and then it's served.
-// The look is plain and black: the footage, small white text and the keys.
+// The look is plain and black: the footage in a box, with the keys underneath it so they never cover it.
 //
 // Frames live in assets/frames/sNN/0001.jpg … and SCENE_FRAMES (in frames.js) lists which ones each scene plays.
 // Footage always plays at its real speed (FPS frames per second), never faster.
-// The scenes, their keys and sounds, FPS and START_TIME are in scenes.js; sounds are in sfx.js, music in music.js.
+// The scenes, their keys and sounds, and FPS are in scenes.js; sounds are in sfx.js, music in music.js.
 
 const CUT_MS = 1400;       // the black "step 4 of 11" card between steps
 const PRESS_SECONDS = 0.4; // footage one correct press plays
 const MAX_AHEAD = 1.0;     // presses can bank at most this many seconds of footage
 const TITLE_HOLD = 2;      // seconds of holding space to start
+const DONE_PAUSE = 0.8;    // seconds to linger on a finished step before moving on
+// where the footage goes, in a 1280 x 720 frame: smaller than the screen, leaving the bottom for the keys
+const VIDEO = { x: 200, y: 24, w: 880, h: 495 };
+const KEY_ROW = 622;       // where the row of keys sits, below the video
 
-let sceneTime = START_TIME;
 let sceneIdx = 0;
 let frame = 0;             // fractional frame index in the current scene
 let sceneClock = 0;        // seconds spent in the current scene (pauses when unfocused)
@@ -25,6 +28,7 @@ let target = 0;            // in press scenes, the frame the footage is playing 
 let frames = [];           // frames[i] = array of Image, or null when unloaded
 let holdSfxClock = 0;
 let endSfxDone = false;
+let doneClock = 0;         // seconds since the current step's footage finished
 
 function setup() {
   createCanvas(16, 9);
@@ -60,6 +64,11 @@ function loadScene(si) {
 
 function unloadScene(si) { frames[si] = null; }
 
+function videoBox() {
+  const u = width / 1280;
+  return { x: VIDEO.x * u, y: VIDEO.y * u, w: VIDEO.w * u, h: VIDEO.h * u };
+}
+
 function drawFrame(si, f, alpha = 1) {
   const list = frames[si];
   if (!list) return;
@@ -68,7 +77,8 @@ function drawFrame(si, f, alpha = 1) {
     const img = list[k];
     if (img.complete && img.naturalWidth) {
       drawingContext.globalAlpha = alpha;
-      drawingContext.drawImage(img, 0, 0, width, height);
+      const b = videoBox();
+      drawingContext.drawImage(img, b.x, b.y, b.w, b.h);
       drawingContext.globalAlpha = 1;
       return;
     }
@@ -116,9 +126,9 @@ function drawTitle(dt, u) {
   noStroke(); fill(255, 230 * (1 - p)); textAlign(CENTER, CENTER);
   textSize(30 * u); text('tomato & egg', width / 2, height * 0.3);
   fill(255, 120 * (1 - p)); textSize(16 * u);
-  text(`press the keys to cook.  each step ends after ${START_TIME} seconds.`, width / 2, height * 0.3 + 40 * u);
+  text('press the keys to cook.  each step finishes when you do.', width / 2, height * 0.3 + 40 * u);
 
-  drawKeys([{ code: SPACE, x: width / 2, y: height - 150 * u, wide: true }], u);
+  drawKeys([{ code: SPACE, x: width / 2, y: KEY_ROW * u, wide: true }], u);
 
   if (titleHold >= TITLE_HOLD) {
     titleHold = 0;
@@ -128,10 +138,12 @@ function drawTitle(dt, u) {
 }
 
 function drawLids(p, u) {
-  const gap = height * 0.5 * easeInOut(p);
+  // black lids over the video box that open from the middle
+  const b = videoBox();
+  const gap = b.h * 0.5 * easeInOut(p);
   noStroke(); fill(0);
-  rect(0, 0, width, height / 2 - gap);
-  rect(0, height / 2 + gap, width, height / 2 - gap);
+  rect(b.x, b.y, b.w, b.h / 2 - gap);
+  rect(b.x, b.y + b.h / 2 + gap, b.w, b.h / 2 - gap);
 }
 
 // ---------- scenes ----------
@@ -144,6 +156,7 @@ function enterScene(i) {
   target = 0;
   holdSfxClock = 0;
   endSfxDone = false;
+  doneClock = 0;
   loadScene(i);
   loadScene((i + 1) % SCENES.length);   // load ahead so frames are ready in time
   loadScene((i + 2) % SCENES.length);
@@ -178,11 +191,12 @@ function updateScene(dt, u) {
   }
 
   drawFrame(sceneIdx, frame);
-  drawShade(u);
   drawSceneKeys(s, u);
   drawCaption(`${sceneIdx + 1} / ${SCENES.length}    ${s.caption}`, u, 200);
 
-  if (sceneClock >= sceneTime) {
+  // the step is done once its footage reaches the end; linger a moment, then move on
+  if (frame >= s.n - 1) doneClock += dt;
+  if (doneClock >= DONE_PAUSE) {
     if (audio) audio.sfx('pop');
     setState('cut');
   }
@@ -211,11 +225,10 @@ function drawEnd(u) {
   drawFrame(last, SCENES[last].n - 1, min(1, stateClock / 2));
   if (stateClock > 2) {
     const a = 255 * min(1, (stateClock - 2) / 1.5);
-    noStroke(); fill(0, a * 0.5); rect(0, 0, width, height);
-    fill(255, a); textAlign(CENTER, CENTER); textSize(40 * u);
-    text('dinner is served.', width / 2, height * 0.45);
-    textSize(18 * u); fill(255, a * 0.6);
-    text('press space to play again', width / 2, height * 0.45 + 50 * u);
+    noStroke(); fill(255, a); textAlign(CENTER, CENTER); textSize(36 * u);
+    text('dinner is served.', width / 2, (KEY_ROW - 22) * u);
+    textSize(16 * u); fill(255, a * 0.6);
+    text('press space to play again', width / 2, (KEY_ROW + 30) * u);
   }
 }
 
@@ -272,16 +285,16 @@ function advance(s) {
 // ---------- drawing ----------
 
 function sceneKeyLayout(s, u) {
-  const y = height - 140 * u;
+  const y = KEY_ROW * u;
   const gap = 104 * u;
   if (s.keys.length === 4 && s.keys[0] === KEY_UP) {
-    // arrow cluster for stirring in a circle
-    const cx = width / 2;
+    // arrow cluster for stirring in a circle, a little lower so the ↑ key stays under the video
+    const cx = width / 2, low = (KEY_ROW + 46) * u;
     return [
-      { code: KEY_UP, x: cx, y: y - gap * 0.95 },
-      { code: KEY_RIGHT, x: cx + gap, y },
-      { code: KEY_DOWN, x: cx, y },
-      { code: KEY_LEFT, x: cx - gap, y },
+      { code: KEY_UP, x: cx, y: low - 92 * u },
+      { code: KEY_RIGHT, x: cx + gap, y: low },
+      { code: KEY_DOWN, x: cx, y: low },
+      { code: KEY_LEFT, x: cx - gap, y: low },
     ];
   }
   const n = s.keys.length;
@@ -311,23 +324,10 @@ function drawKeys(keys, u, nextIdx = -1) {
   rectMode(CORNER);
 }
 
-function drawShade(u) {
-  // darken the top and bottom so the text and keys read over the photo
-  const g = drawingContext.createLinearGradient(0, height * 0.6, 0, height);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.75)');
-  drawingContext.fillStyle = g;
-  drawingContext.fillRect(0, height * 0.6, width, height * 0.4);
-  const t = drawingContext.createLinearGradient(0, 0, 0, height * 0.2);
-  t.addColorStop(0, 'rgba(0,0,0,0.5)');
-  t.addColorStop(1, 'rgba(0,0,0,0)');
-  drawingContext.fillStyle = t;
-  drawingContext.fillRect(0, 0, width, height * 0.2);
-}
-
 function drawCaption(t, u, a) {
+  // just under the video, on the left
   noStroke(); fill(255, a); textAlign(LEFT, TOP); textSize(16 * u);
-  text(t, 28 * u, 24 * u);
+  text(t, VIDEO.x * u, (VIDEO.y + VIDEO.h + 12) * u);
 }
 
 function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2; }

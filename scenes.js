@@ -37,7 +37,6 @@ const SCENES = [
 ];
 
 const FPS = 8;          // frames per second of footage (must match how the frames were extracted)
-const START_TIME = 10;  // seconds per scene on the first day
 
 function keyLabel(c) {
   return { 38: '↑', 40: '↓', 37: '←', 39: '→', 32: 'space' }[c] || String.fromCharCode(c);
