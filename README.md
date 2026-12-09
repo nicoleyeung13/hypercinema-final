@@ -1,4 +1,4 @@
-# tomato & egg!
+# tomato & egg
 
 A p5.js game made from a stop-motion video of cooking tomato and egg stir-fry, inspired by *10 Mississippi*.
 
