@@ -1,40 +1,46 @@
-// tomato & egg, again
-// A stop-motion game about cooking the same dinner over and over.
-// Every scene only moves while you press the right keys, and every scene
-// ends after N seconds whether you finish or not. Each time you cook it,
-// N goes down by one: 10 mississippi, 9 mississippi ... 1.
+// tomato & egg!
+// A stop-motion cooking game. Every step only moves while you press the right keys,
+// and every step ends after N seconds whether you finish or not. Each round you cook
+// the same dinner again with one second less per step: 10, 9, 8 ... 1.
 //
 // Frames live in assets/frames/sNN/0001.jpg … and SCENE_FRAMES (in frames.js) lists which ones each scene plays.
 // Footage always plays at its real speed (FPS frames per second), never faster.
+// The scenes, their keys and sounds, FPS and START_TIME are in scenes.js; sounds are in sfx.js, music in music.js.
 
-// The scenes, their keys, FPS and START_TIME are in scenes.js.
-
-const CUT_MS = 900;        // black between scenes
+const CUT_MS = 1100;       // the "next: …" card between steps
 const PRESS_SECONDS = 0.4; // footage one correct press plays
 const MAX_AHEAD = 1.0;     // presses can bank at most this many seconds of footage
+const ROUNDS = START_TIME; // 10 seconds a step, then 9 … down to 1
+
+// a bright kitchen palette
+const C = {
+  cream: [255, 246, 226], red: [232, 68, 58], yolk: [255, 201, 60], green: [93, 187, 99],
+  sky: [126, 200, 227], pink: [255, 143, 163], brown: [90, 58, 46], white: [255, 255, 255],
+};
+const BOUNCE = [C.red, C.yolk, C.green, C.sky, C.pink];
+const FONT = 'Fredoka';
 
 let sceneTime = START_TIME;
 let sceneIdx = 0;
 let frame = 0;             // fractional frame index in the current scene
 let sceneClock = 0;        // seconds spent in the current scene (pauses when unfocused)
-let state = 'title';       // title | scene | cut | interlude | end
+let state = 'title';       // title | ready | scene | cut | interlude | end
 let stateClock = 0;
+let clock = 0;             // seconds since the page opened, for bouncing things
 let seqPos = 0;            // which key is next in alt / seq scenes
 let titleHold = 0;
 let target = 0;            // in press scenes, the frame the footage is playing toward
 let frames = [];           // frames[i] = array of Image, or null when unloaded
-let lastTick = 0;
-let audio = null;
+let holdSfxClock = 0;
+let endSfxDone = false;
+let confetti = [];
 
 function setup() {
   createCanvas(16, 9);
   sizeCanvas();
-  textFont('Helvetica');
-  for (let i = 0; i < SCENES.length; i++) {
-    const n = SCENE_FRAMES[i].length;
-    const s = SCENES[i];
-    s.n = n;
-  }
+  textFont(FONT);
+  if (document.fonts) document.fonts.load(`700 20px ${FONT}`);
+  for (let i = 0; i < SCENES.length; i++) SCENES[i].n = SCENE_FRAMES[i].length;
   loadScene(0);
   loadScene(1);
 }
@@ -85,21 +91,29 @@ function draw() {
   background(0);
   const dt = min(deltaTime / 1000, 0.1);
   const u = width / 1280;
+  clock += dt;
 
-  if (audio) audio.setMusic(!focused ? 0 : state === 'scene' ? 1 : state === 'end' ? 0 : 0.35);
+  if (audio) {
+    audio.setMusic(!focused ? 0 : state === 'scene' ? 0.8 : 1);
+    if (!focused || state !== 'scene') audio.setSizzle(0);
+  }
 
   if (!focused && state !== 'title') {
     drawFrame(sceneIdx, frame, 0.35);
-    drawCaption('paused', u, 255);
+    drawBouncy('paused', width / 2, height * 0.45, 64 * u, u);
+    drawPill('click here to keep cooking', width / 2, height * 0.45 + 70 * u, 20 * u, u);
     return;
   }
   stateClock += dt;
 
   if (state === 'title') drawTitle(dt, u);
+  else if (state === 'ready') drawReady(u);
   else if (state === 'scene') updateScene(dt, u);
-  else if (state === 'cut') updateCut();
+  else if (state === 'cut') drawCut(u);
   else if (state === 'interlude') drawInterlude(u);
   else if (state === 'end') drawEnd(u);
+
+  updateConfetti(dt, u);
 }
 
 function setState(s) { state = s; stateClock = 0; }
@@ -108,37 +122,60 @@ function setState(s) { state = s; stateClock = 0; }
 
 function drawTitle(dt, u) {
   const held = keyIsDown(SPACE);
-  titleHold = constrain(titleHold + (held ? dt : -dt * 1.5), 0, 2);
-  const p = titleHold / 2;
+  titleHold = constrain(titleHold + (held ? dt : -dt * 1.5), 0, 1.2);
+  const p = titleHold / 1.2;
 
-  // the first frame fades up while you hold space, like opening your eyes
-  drawFrame(0, 0, p * 0.9);
-  drawLids(p, u);
+  drawGingham(u);
 
-  noStroke(); fill(255, 230 * (1 - p)); textAlign(CENTER, CENTER);
-  textSize(30 * u); text('tomato & egg, again', width / 2, height * 0.3);
-  fill(255, 120 * (1 - p)); textSize(16 * u);
-  text('hold the keys to move.  every scene ends when the count runs out.', width / 2, height * 0.3 + 40 * u);
+  // tomato and egg bounce on either side
+  drawTomato(width * 0.15, height * 0.6 + bob(0) * 18 * u, 120 * u, 0);
+  drawEgg(width * 0.85, height * 0.6 + bob(1.5) * 18 * u, 120 * u, 1.5);
+  drawSparkles(u);
 
-  const keys = [{ code: SPACE, x: width / 2, y: height - 150 * u, wide: true }];
-  drawKeys(keys, u);
+  drawBouncy('tomato & egg!', width / 2, height * 0.3, 112 * u, u);
+  drawPill('press the keys to cook dinner.  every round, a little faster!', width / 2, height * 0.3 + 100 * u, 21 * u, u);
 
-  if (titleHold >= 2) { initAudio(); startDay(); }
+  // the space key fills up while you hold it
+  const kx = width / 2, ky = height * 0.74, kw = 340 * u, kh = 84 * u;
+  noStroke(); rectMode(CENTER);
+  fill(...C.brown); rect(kx, ky + 8 * u, kw, kh, 22 * u);
+  fill(...C.white); rect(kx, ky + (held ? 5 * u : 0), kw, kh, 22 * u);
+  if (p > 0) {
+    rectMode(CORNER); fill(...C.yolk);
+    rect(kx - kw / 2, ky - kh / 2 + (held ? 5 * u : 0), kw * p, kh, 22 * u);
+    rectMode(CENTER);
+  }
+  noFill(); stroke(...C.brown); strokeWeight(4 * u);
+  rect(kx, ky + (held ? 5 * u : 0), kw, kh, 22 * u);
+  rectMode(CORNER);
+  noStroke(); fill(...C.brown); textAlign(CENTER, CENTER); textStyle(BOLD); textSize(30 * u);
+  text('space', kx, ky + (held ? 5 * u : 0) - 2 * u);
+  textStyle(NORMAL); textSize(20 * u);
+  text('hold to start cooking!', kx, ky + kh / 2 + 36 * u);
+
+  if (titleHold >= 1.2) {
+    titleHold = 0;
+    initAudio();
+    audio.sfx('jingle');
+    burstConfetti(width / 2, height * 0.4, 90, u);
+    setState('ready');
+  }
 }
 
-function drawLids(p, u) {
-  const gap = height * 0.5 * easeInOut(p);
-  noStroke(); fill(0);
-  rect(0, 0, width, height / 2 - gap);
-  rect(0, height / 2 + gap, width, height / 2 - gap);
+function drawReady(u) {
+  // "let's cook!" over the first picture, then go
+  drawFrame(0, 0, 1);
+  noStroke(); fill(255, 246, 226, 160); rect(0, 0, width, height);
+  const s = easeOutBack(min(1, stateClock / 0.4));
+  drawBouncy("let's cook!", width / 2, height * 0.45, 120 * u * s, u);
+  if (stateClock > 1.4) startDay();
 }
 
 // ---------- scenes ----------
 
 function startDay() {
-  // the music gets a little faster every day, as the count gets shorter
+  // the music gets a little faster every round, as the time gets shorter
   if (audio) audio.setTempo(132 + (START_TIME - sceneTime) * 7);
-  sceneIdx = 0;
   enterScene(0);
 }
 
@@ -147,13 +184,14 @@ function enterScene(i) {
   frame = 0;
   sceneClock = 0;
   seqPos = 0;
-  lastTick = 0;
   target = 0;
+  holdSfxClock = 0;
+  endSfxDone = false;
   loadScene(i);
   loadScene((i + 1) % SCENES.length);   // load ahead so frames are ready in time
   loadScene((i + 2) % SCENES.length);
   const old = (i + SCENES.length - 2) % SCENES.length;
-  if (old !== 0 && old !== 1) unloadScene(old); // keep the opening scenes for the next day
+  if (old !== 0 && old !== 1) unloadScene(old); // keep the opening scenes for the next round
   setState('scene');
 }
 
@@ -167,50 +205,85 @@ function updateScene(dt, u) {
   else if (s.type === 'swing') { frame += (allDown ? 1 : -1) * FPS * dt; moving = allDown; }
   else if (frame < target) { frame = min(target, frame + FPS * dt); moving = true; }
   frame = constrain(frame, 0, s.n - 1);
-  if (audio) audio.setActivity(moving ? 1 : 0);
+  if (frame >= s.n - 1) moving = false;
 
-  // one quiet tick per mississippi
-  const sec = floor(sceneClock);
-  if (sec > lastTick) { lastTick = sec; if (audio) audio.tick(); }
+  if (audio) {
+    // the pan keeps sizzling quietly, and louder while you cook
+    audio.setSizzle(s.sizzle ? s.sizzle * (moving ? 1 : 0.35) : 0);
+    if (s.holdSfx && moving) {
+      holdSfxClock -= dt;
+      if (holdSfxClock <= 0) { audio.sfx(s.holdSfx); holdSfxClock = 0.45 + random(0.25); }
+    }
+    if (s.endSfx && !endSfxDone && frame >= s.n - 1) {
+      endSfxDone = true;
+      audio.sfx(s.endSfx);
+      burstConfetti(width / 2, height * 0.3, 60, u);
+    }
+  }
 
   drawFrame(sceneIdx, frame);
   drawShade(u);
   drawSceneKeys(s, u);
-  drawCaption(s.caption, u, 110);
+  drawStepLabel(s, u);
+  drawTimer(u);
 
   if (sceneClock >= sceneTime) {
-    if (audio) { audio.setActivity(0); audio.breath(); }
+    if (audio) audio.sfx('pop');
     setState('cut');
   }
 }
 
-function updateCut() {
-  if (stateClock * 1000 < CUT_MS) return;
+function updateCutState() {
   if (sceneIdx + 1 < SCENES.length) return enterScene(sceneIdx + 1);
-  // the day is over
-  if (sceneTime <= 1) return setState('end');
+  // the round is over
+  if (sceneTime <= 1) {
+    if (audio) audio.sfx('fanfare');
+    burstConfetti(width / 2, height * 0.3, 160, width / 1280);
+    return setState('end');
+  }
   sceneTime--;
+  if (audio) audio.sfx('jingle');
   setState('interlude');
 }
 
+function drawCut(u) {
+  // a quick bright card: what's next
+  drawGingham(u);
+  const last = sceneIdx + 1 >= SCENES.length;
+  const s = easeOutBack(min(1, stateClock / 0.35));
+  if (last) drawBouncy('done!', width / 2, height * 0.47, 110 * u * s, u);
+  else {
+    drawPill(`step ${sceneIdx + 2} of ${SCENES.length}`, width / 2, height * 0.33, 22 * u, u);
+    drawBouncy(SCENES[sceneIdx + 1].caption + '!', width / 2, height * 0.5, 84 * u * s, u);
+  }
+  if (stateClock * 1000 >= CUT_MS) updateCutState();
+}
+
 function drawInterlude(u) {
-  const t = stateClock;
-  const a = 255 * min(1, t / 0.8) * min(1, max(0, 3.2 - t) / 0.8);
-  noStroke(); fill(255, a); textAlign(CENTER, CENTER);
-  textSize(54 * u); text(`${sceneTime} mississippi`, width / 2, height / 2);
-  if (t > 3.4) startDay();
+  // between rounds: same dinner, one second less per step
+  drawGingham(u);
+  drawTomato(width * 0.18, height * 0.55 + bob(0) * 14 * u, 90 * u, 0);
+  drawEgg(width * 0.82, height * 0.55 + bob(1.5) * 14 * u, 90 * u, 1.5);
+  const round = START_TIME - sceneTime + 1;
+  const s = easeOutBack(min(1, stateClock / 0.4));
+  drawBouncy(`round ${round}!`, width / 2, height * 0.4, 110 * u * s, u);
+  drawPill(`cook it again, ${sceneTime} second${sceneTime === 1 ? '' : 's'} a step`, width / 2, height * 0.4 + 100 * u, 24 * u, u);
+  if (stateClock > 2.6) startDay();
 }
 
 function drawEnd(u) {
+  // the dinner, with a ribbon and confetti
   const last = SCENES.length - 1;
-  drawFrame(last, SCENES[last].n - 1, min(1, stateClock / 3));
-  if (stateClock > 3) {
-    const a = 255 * min(1, (stateClock - 3) / 2);
-    noStroke(); fill(0, a * 0.5); rect(0, 0, width, height);
-    fill(255, a); textAlign(CENTER, CENTER); textSize(40 * u);
-    text('same time tomorrow.', width / 2, height * 0.45);
-    textSize(18 * u); fill(255, a * 0.6);
-    text('press space to cook it again', width / 2, height * 0.45 + 50 * u);
+  drawFrame(last, SCENES[last].n - 1, 1);
+  noStroke(); fill(255, 246, 226, 90); rect(0, 0, width, height);
+  if (random() < 0.15) burstConfetti(random(width), -10 * u, 4, u);
+
+  const s = easeOutBack(min(1, stateClock / 0.5));
+  drawRibbon(width / 2, height * 0.3, 760 * u * s, 130 * u * s, u);
+  drawBouncy('dinner is served!', width / 2, height * 0.3 - 4 * u, 78 * u * s, u, true);
+  if (stateClock > 1.2) {
+    drawPill(`you cooked it ${ROUNDS} times!`, width / 2, height * 0.3 + 108 * u, 26 * u, u);
+    drawPill('press space to cook again', width / 2, height * 0.8 + bob(0) * 6 * u, 22 * u, u, C.yolk);
   }
 }
 
@@ -218,22 +291,37 @@ function drawEnd(u) {
 
 function keyPressed(e) {
   if (e && e.repeat) return false;
-  if (audio) audio.click();
+  initAudio();   // sound can only start after a key press
 
-  if (state === 'end' && keyCode === SPACE && stateClock > 3) {
+  if (state === 'end' && keyCode === SPACE && stateClock > 1.2) {
     sceneTime = START_TIME;
     titleHold = 0;
+    confetti = [];
     setState('title');
     return false;
   }
   if (state !== 'scene') return false;
 
   const s = SCENES[sceneIdx];
-  if (s.type === 'tap' && keyCode === s.keys[0]) advance(s);
-  if ((s.type === 'alt' || s.type === 'seq') && keyCode === s.keys[seqPos]) {
-    if (advance(s)) seqPos = (seqPos + 1) % s.keys.length;
+  let right = false;
+  if (s.type === 'swing' && keyCode === s.keys[0]) right = true;
+  else if (s.type === 'hold' && s.keys.includes(keyCode)) right = true;
+  else if (s.type === 'tap' && keyCode === s.keys[0]) right = advance(s);
+  else if ((s.type === 'alt' || s.type === 'seq') && keyCode === s.keys[seqPos]) {
+    right = advance(s);
+    if (right) seqPos = (seqPos + 1) % s.keys.length;
   }
+
+  if (right && s.sfx && frame < s.n - 1) audio.sfx(s.sfx);
+  else if (!right && !s.keys.includes(keyCode)) audio.sfx('boop');
   return false; // stop arrows / space from scrolling the page
+}
+
+function keyReleased() {
+  // the fridge door shuts when you let go
+  const s = SCENES[sceneIdx];
+  if (audio && state === 'scene' && s.type === 'swing' && keyCode === s.keys[0] && frame > 4) audio.sfx('thud');
+  return false;
 }
 
 function advance(s) {
@@ -251,10 +339,10 @@ function advance(s) {
   return true;
 }
 
-// ---------- drawing: keys and hands ----------
+// ---------- drawing: keys, labels, timer ----------
 
 function sceneKeyLayout(s, u) {
-  const y = height - 140 * u;
+  const y = height - 120 * u;
   const gap = 104 * u;
   if (s.keys.length === 4 && s.keys[0] === KEY_UP) {
     // arrow cluster for stirring in a circle
@@ -281,79 +369,200 @@ function drawKeys(keys, u, nextIdx = -1) {
   rectMode(CENTER);
   keys.forEach((k, i) => {
     const down = keyIsDown(k.code);
-    const w = (k.wide ? 300 : 80) * u, h = 80 * u, depth = 7 * u;
+    const next = i === nextIdx;
+    const w = (k.wide ? 300 : 80) * u, h = 80 * u, depth = 8 * u;
+    const y = k.y + (down ? depth - 3 * u : next ? bob(0) * 4 * u : 0);
     noStroke();
-    fill(20); rect(k.x, k.y + depth, w, h, 12 * u);
-    fill(down ? 70 : 48); rect(k.x, k.y + (down ? depth - 2 * u : 0), w, h, 12 * u);
-    stroke(255, i === nextIdx ? 200 : 60); strokeWeight(1.5 * u); noFill();
-    rect(k.x, k.y + (down ? depth - 2 * u : 0), w - 8 * u, h - 8 * u, 9 * u);
-    noStroke(); fill(235); textAlign(CENTER, CENTER); textSize((k.wide ? 22 : 30) * u);
-    text(keyLabel(k.code), k.x, k.y + (down ? depth - 2 * u : 0) - 2 * u);
+    fill(...C.brown); rect(k.x, k.y + depth, w, h, 18 * u);
+    fill(...(next ? C.yolk : down ? [255, 232, 190] : C.white)); rect(k.x, y, w, h, 18 * u);
+    noFill(); stroke(...C.brown); strokeWeight(4 * u); rect(k.x, y, w, h, 18 * u);
+    noStroke(); fill(...C.brown); textAlign(CENTER, CENTER); textStyle(BOLD); textSize((k.wide ? 28 : 36) * u);
+    text(keyLabel(k.code), k.x, y - 3 * u);
+    textStyle(NORMAL);
   });
   rectMode(CORNER);
 }
 
+function drawStepLabel(s, u) {
+  // "3  whisk" in a pill, top left
+  textSize(24 * u); textStyle(BOLD);
+  const label = s.caption;
+  const w = textWidth(label) + 84 * u, h = 50 * u, x = 24 * u, y = 22 * u;
+  noStroke(); fill(...C.brown); rect(x, y + 5 * u, w, h, h / 2);
+  fill(...C.cream); rect(x, y, w, h, h / 2);
+  fill(...C.red); circle(x + h / 2, y + h / 2, h - 12 * u);
+  fill(...C.white); textAlign(CENTER, CENTER); textSize(20 * u);
+  text(sceneIdx + 1, x + h / 2, y + h / 2 - 2 * u);
+  fill(...C.brown); textAlign(LEFT, CENTER); textSize(24 * u);
+  text(label, x + h + 4 * u, y + h / 2 - 2 * u);
+  textStyle(NORMAL);
+}
+
+function drawTimer(u) {
+  // a little pie that runs out, top right
+  const left = max(0, sceneTime - sceneClock);
+  const r = 40 * u, x = width - 24 * u - r, y = 22 * u + r;
+  const hurry = left < 3;
+  const pulse = hurry ? 1 + 0.08 * sin(clock * 18) : 1;
+  noStroke(); fill(...C.brown); circle(x, y + 5 * u, r * 2 * pulse);
+  fill(...C.cream); circle(x, y, r * 2 * pulse);
+  fill(...(hurry ? C.red : C.green));
+  arc(x, y, (r * 2 - 14 * u) * pulse, (r * 2 - 14 * u) * pulse, -HALF_PI, -HALF_PI + TWO_PI * (left / sceneTime), PIE);
+  fill(...C.white); stroke(...C.brown); strokeWeight(5 * u); textStyle(BOLD);
+  textAlign(CENTER, CENTER); textSize(32 * u);
+  text(ceil(left), x, y - 2 * u);
+  noStroke(); textStyle(NORMAL);
+}
+
 function drawShade(u) {
-  // darken the bottom so keys read over the photo
-  const g = drawingContext.createLinearGradient(0, height * 0.6, 0, height);
+  // darken the bottom a little so the keys read over the photo
+  const g = drawingContext.createLinearGradient(0, height * 0.65, 0, height);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.75)');
+  g.addColorStop(1, 'rgba(0,0,0,0.45)');
   drawingContext.fillStyle = g;
-  drawingContext.fillRect(0, height * 0.6, width, height * 0.4);
+  drawingContext.fillRect(0, height * 0.65, width, height * 0.35);
 }
 
-function drawCaption(t, u, a) {
-  noStroke(); fill(255, a); textAlign(LEFT, TOP); textSize(16 * u);
-  text(t, 28 * u, 24 * u);
+// ---------- drawing: the cheerful bits ----------
+
+function bob(phase) { return sin(clock * 5 + phase); }
+function easeOutBack(t) { const c = 1.9; return 1 + (c + 1) * pow(t - 1, 3) + c * pow(t - 1, 2); }
+
+function drawGingham(u) {
+  // a red and cream checked tablecloth, drifting slowly
+  background(...C.cream);
+  const cell = 64 * u, off = (clock * 12 * u) % (cell * 2);
+  noStroke(); fill(232, 68, 58, 45);
+  for (let x = -cell * 2 + off; x < width; x += cell * 2) rect(x, 0, cell, height);
+  for (let y = -cell * 2 + off; y < height; y += cell * 2) rect(0, y, width, cell);
 }
 
-function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2; }
+function drawBouncy(str, x, y, size, u, white = false) {
+  // each letter its own colour, bobbing in a wave, with a thick brown outline
+  if (size <= 1) return;
+  textSize(size); textStyle(BOLD); textAlign(LEFT, CENTER);
+  const total = textWidth(str);
+  let cx = x - total / 2;
+  strokeJoin(ROUND);
+  [...str].forEach((ch, i) => {
+    const dy = sin(clock * 6 - i * 0.55) * size * 0.07;
+    stroke(...C.brown); strokeWeight(size * 0.13);
+    fill(...(white ? C.white : BOUNCE[i % BOUNCE.length]));
+    text(ch, cx, y + dy);
+    cx += textWidth(ch);
+  });
+  noStroke(); textStyle(NORMAL);
+}
 
-// ---------- sound: room tone, breath, key clicks (the music is in music.js) ----------
+function drawPill(str, x, y, size, u, bg = C.white) {
+  textSize(size); textStyle(BOLD);
+  const w = textWidth(str) + size * 1.8, h = size * 2;
+  rectMode(CENTER); noStroke();
+  fill(...C.brown); rect(x, y + 4 * u, w, h, h / 2);
+  fill(...bg); rect(x, y, w, h, h / 2);
+  rectMode(CORNER);
+  fill(...C.brown); textAlign(CENTER, CENTER);
+  text(str, x, y - size * 0.08);
+  textStyle(NORMAL);
+}
 
-function initAudio() {
-  if (audio) return;
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const len = ctx.sampleRate * 2;
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } // brown noise
+function drawRibbon(x, y, w, h, u) {
+  if (w <= 1) return;
+  noStroke(); rectMode(CENTER);
+  // tails
+  fill(180, 40, 36);
+  for (const side of [-1, 1]) {
+    const tx = x + side * (w / 2 + h * 0.3);
+    beginShape();
+    vertex(tx - side * h * 0.5, y - h * 0.3);
+    vertex(tx + side * h * 0.45, y - h * 0.3);
+    vertex(tx + side * h * 0.2, y + h * 0.05);
+    vertex(tx + side * h * 0.45, y + h * 0.4);
+    vertex(tx - side * h * 0.5, y + h * 0.4);
+    endShape(CLOSE);
+  }
+  fill(...C.brown); rect(x, y + 6 * u, w, h, 16 * u);
+  fill(...C.red); rect(x, y, w, h, 16 * u);
+  rectMode(CORNER);
+}
 
-  const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
-  const room = ctx.createGain(); room.gain.value = 0.12;
-  noise.connect(lp).connect(room).connect(ctx.destination);
-  noise.start();
+function drawTomato(x, y, r, phase) {
+  // a round, happy tomato
+  const sq = 1 + 0.05 * sin(clock * 10 + phase);
+  push(); translate(x, y); scale(1 / sq, sq);
+  stroke(...C.brown); strokeWeight(r * 0.06);
+  fill(...C.red); ellipse(0, 0, r * 2, r * 1.8);
+  noStroke(); fill(255, 255, 255, 120); ellipse(-r * 0.45, -r * 0.4, r * 0.4, r * 0.25);
+  // leaves
+  fill(...C.green); stroke(...C.brown); strokeWeight(r * 0.04);
+  for (let k = 0; k < 5; k++) {
+    push(); translate(0, -r * 0.85); rotate(k * TWO_PI / 5 - HALF_PI); ellipse(r * 0.22, 0, r * 0.45, r * 0.16); pop();
+  }
+  drawFace(0, r * 0.15, r);
+  pop();
+}
 
-  // a brighter layer that swells while you're "doing" something (sizzle / movement)
-  const n2 = ctx.createBufferSource(); n2.buffer = buf; n2.loop = true;
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.6;
-  const act = ctx.createGain(); act.gain.value = 0;
-  n2.connect(bp).connect(act).connect(ctx.destination);
-  n2.start();
+function drawEgg(x, y, r, phase) {
+  // a fried egg, wobbly white with a sunny yolk
+  const sq = 1 + 0.05 * sin(clock * 10 + phase);
+  push(); translate(x, y); scale(sq, 1 / sq);
+  stroke(...C.brown); strokeWeight(r * 0.06); fill(...C.white);
+  beginShape();
+  for (let a = 0; a < TWO_PI; a += 0.3) {
+    const rr = r * (1 + 0.12 * sin(a * 3 + 1) + 0.06 * sin(a * 5));
+    curveVertex(cos(a) * rr * 1.1, sin(a) * rr * 0.85);
+  }
+  for (let a = 0; a < 0.9; a += 0.3) {
+    const rr = r * (1 + 0.12 * sin(a * 3 + 1) + 0.06 * sin(a * 5));
+    curveVertex(cos(a) * rr * 1.1, sin(a) * rr * 0.85);
+  }
+  endShape();
+  fill(...C.yolk); circle(r * 0.05, -r * 0.05, r * 1.0);
+  noStroke(); fill(255, 255, 255, 150); ellipse(-r * 0.15, -r * 0.28, r * 0.25, r * 0.15);
+  drawFace(r * 0.05, 0, r * 0.75);
+  pop();
+}
 
-  const blip = (freq, dur, vol) => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = freq; o.type = 'triangle';
-    g.gain.setValueAtTime(vol, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
-  };
+function drawFace(x, y, r) {
+  // dot eyes that blink, pink cheeks, a smile
+  const blink = (clock % 3.2) < 0.12;
+  noStroke(); fill(...C.brown);
+  if (blink) { rectMode(CENTER); rect(x - r * 0.3, y, r * 0.18, r * 0.04); rect(x + r * 0.3, y, r * 0.18, r * 0.04); rectMode(CORNER); }
+  else { ellipse(x - r * 0.3, y, r * 0.14, r * 0.18); ellipse(x + r * 0.3, y, r * 0.14, r * 0.18); }
+  fill(...C.pink); ellipse(x - r * 0.52, y + r * 0.2, r * 0.22, r * 0.13); ellipse(x + r * 0.52, y + r * 0.2, r * 0.22, r * 0.13);
+  noFill(); stroke(...C.brown); strokeWeight(r * 0.06);
+  arc(x, y + r * 0.12, r * 0.3, r * 0.25, 0.2, PI - 0.2);
+  noStroke();
+}
 
-  const music = startMusic(ctx);
+function drawSparkles(u) {
+  const spots = [[0.1, 0.18], [0.33, 0.12], [0.9, 0.2], [0.66, 0.1], [0.08, 0.82], [0.93, 0.8], [0.36, 0.6], [0.64, 0.62]];
+  spots.forEach(([sx, sy], i) => {
+    const s = (0.5 + 0.5 * sin(clock * 3 + i * 1.7)) * 22 * u;
+    push(); translate(sx * width, sy * height); rotate(clock + i);
+    noStroke(); fill(...BOUNCE[i % BOUNCE.length]);
+    beginShape();
+    for (let k = 0; k < 8; k++) { const rr = k % 2 ? s * 0.3 : s; vertex(cos(k * PI / 4) * rr, sin(k * PI / 4) * rr); }
+    endShape(CLOSE);
+    pop();
+  });
+}
 
-  audio = {
-    setMusic: music.setLevel,
-    setTempo: music.setTempo,
-    setActivity(v) { act.gain.setTargetAtTime(v * 0.25, ctx.currentTime, 0.08); },
-    click() { blip(1800 + Math.random() * 400, 0.03, 0.05); },
-    tick() { blip(900, 0.05, 0.025); },
-    breath() {
-      room.gain.cancelScheduledValues(ctx.currentTime);
-      room.gain.setValueAtTime(0.12, ctx.currentTime);
-      room.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 0.4);
-      room.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 1.0);
-    },
-  };
+function burstConfetti(x, y, count, u) {
+  for (let i = 0; i < count; i++) {
+    const a = random(TWO_PI), sp = random(150, 650) * u;
+    confetti.push({ x, y, vx: cos(a) * sp, vy: sin(a) * sp - 300 * u, r: random(TWO_PI), vr: random(-8, 8),
+                    c: BOUNCE[floor(random(BOUNCE.length))], w: random(8, 16) * u, life: random(2, 3.5) });
+  }
+}
+
+function updateConfetti(dt, u) {
+  noStroke(); rectMode(CENTER);
+  for (const p of confetti) {
+    p.vy += 900 * u * dt; p.vx *= 0.99;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.life -= dt;
+    push(); translate(p.x, p.y); rotate(p.r); fill(...p.c); rect(0, 0, p.w, p.w * 0.55); pop();
+  }
+  rectMode(CORNER);
+  confetti = confetti.filter(p => p.life > 0 && p.y < height + 40);
 }

@@ -1,8 +1,8 @@
-# tomato & egg, again
+# tomato & egg!
 
 A p5.js game made from a stop-motion video of cooking tomato and egg stir-fry, inspired by *10 Mississippi*.
 
-Each step of the recipe is a scene. The footage only moves while you hold or press the keys shown, and every scene cuts after a few seconds whether you finished or not. Then the day starts over, with one second less per scene.
+Each step of the recipe is a scene. The footage only moves while you hold or press the keys shown, and every scene cuts after a few seconds whether you finished or not. Then you cook it again, with one second less per step, for 10 rounds. Sound effects are in `sfx.js` and the music in `music.js`, both made in code.
 
 Open `index.html` in a browser to play. Hold space to start.
 
