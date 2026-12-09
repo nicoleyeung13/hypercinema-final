@@ -1,4 +1,5 @@
 // A bouncy little kitchen tune, made right here with WebAudio (no sound files).
+// (or your own assets/music.mp3, if it is there; see the bottom of this file)
 // An original 8-bar loop: plucky lead, bouncing bass, off-beat chords and a soft hi-hat.
 // startMusic(ctx) returns { setLevel(0..1), setTempo(bpm) }.
 
@@ -75,8 +76,26 @@ function startMusic(ctx) {
     }
   }, 25);
 
+  // If you put your own track at assets/music.mp3, it plays (looping) instead of the tune above.
+  // That file is listed in .gitignore, so it stays on your computer and is never uploaded to GitHub.
+  let file = null, level = 0;
+  const track = new Audio('assets/music.mp3');
+  track.loop = true;
+  track.volume = 0;
+  track.addEventListener('canplaythrough', () => {
+    if (file) return;
+    file = track;
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    track.play().catch(() => {});
+  });
+  track.addEventListener('error', () => {});   // no file: keep the tune made here
+
   return {
-    setLevel(v) { master.gain.setTargetAtTime(v * 0.22, ctx.currentTime, 0.15); },
+    setLevel(v) {
+      level = v;
+      if (file) file.volume = Math.min(1, v * 0.6);
+      else master.gain.setTargetAtTime(v * 0.22, ctx.currentTime, 0.15);
+    },
     setTempo(b) { bpm = b; },
   };
 }

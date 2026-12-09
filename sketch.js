@@ -1,7 +1,7 @@
 // tomato & egg!
 // A stop-motion cooking game. Every step only moves while you press the right keys,
-// and every step ends after N seconds whether you finish or not. Each round you cook
-// the same dinner again with one second less per step: 10, 9, 8 ... 1.
+// and every step ends after START_TIME seconds whether you finish or not.
+// You cook dinner once, step by step, and then it's served.
 //
 // Frames live in assets/frames/sNN/0001.jpg … and SCENE_FRAMES (in frames.js) lists which ones each scene plays.
 // Footage always plays at its real speed (FPS frames per second), never faster.
@@ -10,7 +10,6 @@
 const CUT_MS = 1100;       // the "next: …" card between steps
 const PRESS_SECONDS = 0.4; // footage one correct press plays
 const MAX_AHEAD = 1.0;     // presses can bank at most this many seconds of footage
-const ROUNDS = START_TIME; // 10 seconds a step, then 9 … down to 1
 
 // a bright kitchen palette
 const C = {
@@ -24,7 +23,7 @@ let sceneTime = START_TIME;
 let sceneIdx = 0;
 let frame = 0;             // fractional frame index in the current scene
 let sceneClock = 0;        // seconds spent in the current scene (pauses when unfocused)
-let state = 'title';       // title | ready | scene | cut | interlude | end
+let state = 'title';       // title | ready | scene | cut | end
 let stateClock = 0;
 let clock = 0;             // seconds since the page opened, for bouncing things
 let seqPos = 0;            // which key is next in alt / seq scenes
@@ -110,7 +109,6 @@ function draw() {
   else if (state === 'ready') drawReady(u);
   else if (state === 'scene') updateScene(dt, u);
   else if (state === 'cut') drawCut(u);
-  else if (state === 'interlude') drawInterlude(u);
   else if (state === 'end') drawEnd(u);
 
   updateConfetti(dt, u);
@@ -133,7 +131,7 @@ function drawTitle(dt, u) {
   drawSparkles(u);
 
   drawBouncy('tomato & egg!', width / 2, height * 0.3, 112 * u, u);
-  drawPill('press the keys to cook dinner.  every round, a little faster!', width / 2, height * 0.3 + 100 * u, 21 * u, u);
+  drawPill('press the keys to cook dinner.  ten seconds a step!', width / 2, height * 0.3 + 100 * u, 21 * u, u);
 
   // the space key fills up while you hold it
   const kx = width / 2, ky = height * 0.74, kw = 340 * u, kh = 84 * u;
@@ -174,8 +172,6 @@ function drawReady(u) {
 // ---------- scenes ----------
 
 function startDay() {
-  // the music gets a little faster every round, as the time gets shorter
-  if (audio) audio.setTempo(132 + (START_TIME - sceneTime) * 7);
   enterScene(0);
 }
 
@@ -191,7 +187,7 @@ function enterScene(i) {
   loadScene((i + 1) % SCENES.length);   // load ahead so frames are ready in time
   loadScene((i + 2) % SCENES.length);
   const old = (i + SCENES.length - 2) % SCENES.length;
-  if (old !== 0 && old !== 1) unloadScene(old); // keep the opening scenes for the next round
+  if (old !== 0 && old !== 1) unloadScene(old); // keep the opening scenes for playing again
   setState('scene');
 }
 
@@ -235,15 +231,10 @@ function updateScene(dt, u) {
 
 function updateCutState() {
   if (sceneIdx + 1 < SCENES.length) return enterScene(sceneIdx + 1);
-  // the round is over
-  if (sceneTime <= 1) {
-    if (audio) audio.sfx('fanfare');
-    burstConfetti(width / 2, height * 0.3, 160, width / 1280);
-    return setState('end');
-  }
-  sceneTime--;
-  if (audio) audio.sfx('jingle');
-  setState('interlude');
+  // dinner is done: the game plays once, it doesn't loop
+  if (audio) audio.sfx('fanfare');
+  burstConfetti(width / 2, height * 0.3, 160, width / 1280);
+  setState('end');
 }
 
 function drawCut(u) {
@@ -259,18 +250,6 @@ function drawCut(u) {
   if (stateClock * 1000 >= CUT_MS) updateCutState();
 }
 
-function drawInterlude(u) {
-  // between rounds: same dinner, one second less per step
-  drawGingham(u);
-  drawTomato(width * 0.18, height * 0.55 + bob(0) * 14 * u, 90 * u, 0);
-  drawEgg(width * 0.82, height * 0.55 + bob(1.5) * 14 * u, 90 * u, 1.5);
-  const round = START_TIME - sceneTime + 1;
-  const s = easeOutBack(min(1, stateClock / 0.4));
-  drawBouncy(`round ${round}!`, width / 2, height * 0.4, 110 * u * s, u);
-  drawPill(`cook it again, ${sceneTime} second${sceneTime === 1 ? '' : 's'} a step`, width / 2, height * 0.4 + 100 * u, 24 * u, u);
-  if (stateClock > 2.6) startDay();
-}
-
 function drawEnd(u) {
   // the dinner, with a ribbon and confetti
   const last = SCENES.length - 1;
@@ -282,8 +261,7 @@ function drawEnd(u) {
   drawRibbon(width / 2, height * 0.3, 760 * u * s, 130 * u * s, u);
   drawBouncy('dinner is served!', width / 2, height * 0.3 - 4 * u, 78 * u * s, u, true);
   if (stateClock > 1.2) {
-    drawPill(`you cooked it ${ROUNDS} times!`, width / 2, height * 0.3 + 108 * u, 26 * u, u);
-    drawPill('press space to cook again', width / 2, height * 0.8 + bob(0) * 6 * u, 22 * u, u, C.yolk);
+    drawPill('press space to play again', width / 2, height * 0.8 + bob(0) * 6 * u, 22 * u, u, C.yolk);
   }
 }
 
@@ -438,7 +416,7 @@ function drawGingham(u) {
 }
 
 function drawBouncy(str, x, y, size, u, white = false) {
-  // each letter its own colour, bobbing in a wave, with a thick brown outline
+  // letters bobbing in a wave: one colour (red, or white on the ribbon), thick brown outline
   if (size <= 1) return;
   textSize(size); textStyle(BOLD); textAlign(LEFT, CENTER);
   const total = textWidth(str);
@@ -447,7 +425,7 @@ function drawBouncy(str, x, y, size, u, white = false) {
   [...str].forEach((ch, i) => {
     const dy = sin(clock * 6 - i * 0.55) * size * 0.07;
     stroke(...C.brown); strokeWeight(size * 0.13);
-    fill(...(white ? C.white : BOUNCE[i % BOUNCE.length]));
+    fill(...(white ? C.white : C.red));
     text(ch, cx, y + dy);
     cx += textWidth(ch);
   });

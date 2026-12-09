@@ -38,7 +38,7 @@
     .thumb .t { font-size: 11px; color: #888; font-variant-numeric: tabular-nums; }
     .thumb.late img { opacity: .3; }
     .thumb.late .t { color: #555; }
-    .thumb.cut::before { content: 'day 1 cuts here'; position: absolute; left: -4px; top: -2px; bottom: 14px; border-left: 2px solid #d9534f;
+    .thumb.cut::before { content: 'time's up here'; position: absolute; left: -4px; top: -2px; bottom: 14px; border-left: 2px solid #d9534f;
                          font-size: 10px; color: #d9534f; padding-left: 4px; white-space: nowrap; z-index: 1; }
     .thumb.cut { margin-left: 8px; }
     .thumb.cut img { margin-top: 12px; }
@@ -50,7 +50,7 @@
   <header>
     <h1>scene review</h1>
     <p>Every scene in the game, in order: what it's called, which keys play it, and the footage it plays. Press play to watch a scene at the speed the game plays it, or click a thumbnail to jump there.</p>
-    <p>Thumbnails are one second of footage apart. On day 1 each scene lasts <span id="startTime"></span> seconds, so footage past the red line is never seen that day (the dimmed thumbnails). Each later day cuts one second sooner.</p>
+    <p>Thumbnails are one second of footage apart. Each step lasts <span id="startTime"></span> seconds, so footage past the red line is never seen (the dimmed thumbnails).</p>
     <p><a href="index.html">back to the game</a></p>
   </header>
   <div id="scenes"></div>
@@ -79,7 +79,7 @@
       const n = list.length;
       const videoTime = k => s.clip[0] + (list[k] - 1) / FPS;   // where frame k is in My Movie 2.mp4
       const footage = n / FPS;
-      const seen = Math.min(n, START_TIME * FPS);                // frames a player can reach on day 1
+      const seen = Math.min(n, START_TIME * FPS);                // frames a player can reach in the time
 
       const el = document.createElement('section');
       el.className = 'scene';
@@ -95,7 +95,7 @@
           <div class="keys">${s.keys.map(c => `<div class="key${c === SPACE ? ' wide' : ''}">${keyLabel(c)}</div>`).join('')}</div>
           <dl class="facts">
             <dt>footage</dt><dd>${footage.toFixed(1)} s (${n} frames)
-              ${footage > START_TIME ? `<span class="warn">· only the first ${START_TIME} s can be seen on day 1</span>` : ''}</dd>
+              ${footage > START_TIME ? `<span class="warn">· only the first ${START_TIME} s can be seen</span>` : ''}</dd>
             <dt>in the video</dt><dd>${clock(videoTime(0))} – ${clock(videoTime(n - 1))} of My Movie 2.mp4</dd>
             ${s.beats ? `<dt>one key each</dt><dd>${s.beats.map((b, j) => `${keyLabel(s.keys[j % s.keys.length])} → ${(b / FPS).toFixed(1)} s`).join(' · ')}</dd>` : ''}
             <dt>frame folder</dt><dd>assets/frames/s${pad(si + 1, 2)}</dd>
@@ -129,7 +129,7 @@
         over.classList.add('hidden');
         range.value = k;
         time.textContent = `${(k / FPS).toFixed(1)} s of ${footage.toFixed(1)} s · video ${clock(videoTime(k))}` +
-          (k >= seen ? ' · past the day-1 cut' : '');
+          (k >= seen ? ' · past the time limit' : '');
         thumbs.forEach((t, i) => t.classList.toggle('on', i === Math.floor(k / FPS)));
       }
       function play() {
