@@ -29,7 +29,7 @@ const SCENES = [
   { caption: 'slice the tomato',      type: 'seq',   keys: [K('T'), K('O'), K('M'), K('A'), K('T'), K('O')], clip: [77, 107],
     beats: [12, 27, 38, 43, 51, 60], sfx: 'slice' },   // the six knife cuts through the first tomato, one per letter
   { caption: 'oil in the pan',        type: 'seq',   keys: [K('O'), K('I'), K('L')],                     clip: [107, 127], sfx: 'glug', sizzle: 0.3 },
-  { caption: 'scramble',              type: 'seq',   keys: [K('A'), K('D'), K('D')],                     clip: [127, 153], sfx: 'scrape', sizzle: 1 },
+  { caption: 'scramble',              type: 'tap',   keys: [SPACE],                                      clip: [127, 153], sfx: 'scrape', sizzle: 1 },
   { caption: 'the onion sizzles',     type: 'hold',  keys: [K('S')],                                     clip: [153, 171], sizzle: 1 },
   { caption: 'stir, and stir',        type: 'seq',   keys: [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT],      clip: [171, 208], sfx: 'scrape', sizzle: 1 },
   { caption: 'everything together',   type: 'hold',  keys: [KEY_LEFT, KEY_RIGHT],                        clip: [208, 223], holdSfx: 'scrape', sizzle: 1 },

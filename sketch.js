@@ -2,7 +2,7 @@
 // A stop-motion cooking game. Every step only moves while you press the right keys,
 // and every step ends after START_TIME seconds whether you finish or not.
 // You cook dinner once, step by step, and then it's served.
-// The look is plain and black: the footage, small white text, a timer and the keys.
+// The look is plain and black: the footage, small white text and the keys.
 //
 // Frames live in assets/frames/sNN/0001.jpg … and SCENE_FRAMES (in frames.js) lists which ones each scene plays.
 // Footage always plays at its real speed (FPS frames per second), never faster.
@@ -181,7 +181,6 @@ function updateScene(dt, u) {
   drawShade(u);
   drawSceneKeys(s, u);
   drawCaption(`${sceneIdx + 1} / ${SCENES.length}    ${s.caption}`, u, 200);
-  drawTimer(u);
 
   if (sceneClock >= sceneTime) {
     if (audio) audio.sfx('pop');
@@ -310,18 +309,6 @@ function drawKeys(keys, u, nextIdx = -1) {
     text(keyLabel(k.code), k.x, y - 2 * u);
   });
   rectMode(CORNER);
-}
-
-function drawTimer(u) {
-  // a thin ring that runs out, with the seconds left in the middle, top right
-  const left = max(0, sceneTime - sceneClock);
-  const r = 26 * u, x = width - 28 * u - r, y = 24 * u + r;
-  noFill(); strokeWeight(3 * u);
-  stroke(255, 50); circle(x, y, r * 2);
-  stroke(255, left < 3 ? 255 : 200);
-  if (left > 0) arc(x, y, r * 2, r * 2, -HALF_PI, -HALF_PI + TWO_PI * (left / sceneTime));
-  noStroke(); fill(255, 220); textAlign(CENTER, CENTER); textSize(18 * u);
-  text(ceil(left), x, y);
 }
 
 function drawShade(u) {
