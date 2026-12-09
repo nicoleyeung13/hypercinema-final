@@ -10,6 +10,8 @@
 // keys    - key codes (use K('E') for letters, or the KEY_… names below)
 // clip    - where this scene's footage starts and ends in My Movie 2.mp4, in seconds
 //           (the frames in assets/frames/sNN were cut from this range)
+// beats   - optional, for seq scenes: each right key plays exactly to the next of these frames
+//           (positions in this scene's SCENE_FRAMES list, counted from 0), so each key is one action
 //
 // Which frames each scene actually plays is in frames.js (SCENE_FRAMES).
 
@@ -22,8 +24,9 @@ const SCENES = [
   { caption: 'two eggs',              type: 'seq',   keys: [K('E'), K('G'), K('G')],                     clip: [16, 22] },
   { caption: 'whisk',                 type: 'alt',   keys: [KEY_LEFT, KEY_RIGHT],                        clip: [22, 46] },
   { caption: 'chop the spring onion', type: 'tap',   keys: [K('C')],                                     clip: [46, 77] },
-  { caption: 'slice the tomato',      type: 'seq',   keys: [K('T'), K('O'), K('M'), K('A'), K('T'), K('O')], clip: [77, 107] },
-  { caption: 'oil in the pan',        type: 'hold',  keys: [K('O'), K('I'), K('L')],                     clip: [107, 127] },
+  { caption: 'slice the tomato',      type: 'seq',   keys: [K('T'), K('O'), K('M'), K('A'), K('T'), K('O')], clip: [77, 107],
+    beats: [12, 27, 38, 43, 51, 60] },   // the six knife cuts through the first tomato, one per letter
+  { caption: 'oil in the pan',        type: 'seq',   keys: [K('O'), K('I'), K('L')],                     clip: [107, 127] },
   { caption: 'scramble',              type: 'seq',   keys: [K('A'), K('D'), K('D')],                     clip: [127, 153] },
   { caption: 'the onion sizzles',     type: 'hold',  keys: [K('S')],                                     clip: [153, 171] },
   { caption: 'stir, and stir',        type: 'seq',   keys: [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT],      clip: [171, 208] },

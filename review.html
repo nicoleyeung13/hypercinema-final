@@ -91,12 +91,13 @@
         </div>
         <div class="info">
           <h2><span>${si + 1}</span>${s.caption}</h2>
-          <div class="how">${HOW[s.type]}</div>
+          <div class="how">${HOW[s.type]}${s.beats ? ", one knife cut per key" : ""}</div>
           <div class="keys">${s.keys.map(c => `<div class="key${c === SPACE ? ' wide' : ''}">${keyLabel(c)}</div>`).join('')}</div>
           <dl class="facts">
             <dt>footage</dt><dd>${footage.toFixed(1)} s (${n} frames)
               ${footage > START_TIME ? `<span class="warn">· only the first ${START_TIME} s can be seen on day 1</span>` : ''}</dd>
             <dt>in the video</dt><dd>${clock(videoTime(0))} – ${clock(videoTime(n - 1))} of My Movie 2.mp4</dd>
+            ${s.beats ? `<dt>one key each</dt><dd>${s.beats.map((b, j) => `${keyLabel(s.keys[j % s.keys.length])} → ${(b / FPS).toFixed(1)} s`).join(' · ')}</dd>` : ''}
             <dt>frame folder</dt><dd>assets/frames/s${pad(si + 1, 2)}</dd>
           </dl>
         </div>

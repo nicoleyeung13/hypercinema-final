@@ -86,6 +86,8 @@ function draw() {
   const dt = min(deltaTime / 1000, 0.1);
   const u = width / 1280;
 
+  if (audio) audio.setMusic(!focused ? 0 : state === 'scene' ? 1 : state === 'end' ? 0 : 0.35);
+
   if (!focused && state !== 'title') {
     drawFrame(sceneIdx, frame, 0.35);
     drawCaption('paused', u, 255);
@@ -134,6 +136,8 @@ function drawLids(p, u) {
 // ---------- scenes ----------
 
 function startDay() {
+  // the music gets a little faster every day, as the count gets shorter
+  if (audio) audio.setTempo(132 + (START_TIME - sceneTime) * 7);
   sceneIdx = 0;
   enterScene(0);
 }
@@ -227,15 +231,24 @@ function keyPressed(e) {
   const s = SCENES[sceneIdx];
   if (s.type === 'tap' && keyCode === s.keys[0]) advance(s);
   if ((s.type === 'alt' || s.type === 'seq') && keyCode === s.keys[seqPos]) {
-    seqPos = (seqPos + 1) % s.keys.length;
-    advance(s);
+    if (advance(s)) seqPos = (seqPos + 1) % s.keys.length;
   }
   return false; // stop arrows / space from scrolling the page
 }
 
 function advance(s) {
+  if (s.beats) {
+    // each right key plays one whole action (one knife cut), at normal speed.
+    // You can be at most one action ahead; until then the key isn't taken, so letters and cuts stay in step.
+    const playing = s.beats.find(b => b > frame + 0.01);
+    const next = s.beats.find(b => b > target + 0.01);
+    if (next === undefined || (playing !== undefined && target > playing)) return false;
+    target = next;
+    return true;
+  }
   // each press lets a little more footage play, at normal speed
   target = min(s.n - 1, frame + FPS * MAX_AHEAD, max(target, frame) + FPS * PRESS_SECONDS);
+  return true;
 }
 
 // ---------- drawing: keys and hands ----------
@@ -296,7 +309,7 @@ function drawCaption(t, u, a) {
 
 function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2; }
 
-// ---------- sound: room tone, breath, key clicks ----------
+// ---------- sound: room tone, breath, key clicks (the music is in music.js) ----------
 
 function initAudio() {
   if (audio) return;
@@ -328,7 +341,11 @@ function initAudio() {
     o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
   };
 
+  const music = startMusic(ctx);
+
   audio = {
+    setMusic: music.setLevel,
+    setTempo: music.setTempo,
     setActivity(v) { act.gain.setTargetAtTime(v * 0.25, ctx.currentTime, 0.08); },
     click() { blip(1800 + Math.random() * 400, 0.03, 0.05); },
     tick() { blip(900, 0.05, 0.025); },
