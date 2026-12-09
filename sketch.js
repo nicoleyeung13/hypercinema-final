@@ -13,6 +13,8 @@ const MAX_AHEAD = 1.0;     // presses can bank at most this many seconds of foot
 
 // a bright kitchen palette
 const C = {
+  // black theme: panels, their edges and lips, and the ink for text
+  bg: [0, 0, 0], panel: [30, 30, 30], edge: [110, 110, 110], lip: [70, 70, 70], ink: [255, 255, 255], black: [0, 0, 0],
   cream: [255, 246, 226], red: [232, 68, 58], yolk: [255, 201, 60], green: [93, 187, 99],
   sky: [126, 200, 227], pink: [255, 143, 163], brown: [90, 58, 46], white: [255, 255, 255],
 };
@@ -123,7 +125,7 @@ function drawTitle(dt, u) {
   titleHold = constrain(titleHold + (held ? dt : -dt * 1.5), 0, 1.2);
   const p = titleHold / 1.2;
 
-  drawGingham(u);
+  drawBackdrop(u);
 
   // tomato and egg bounce on either side
   drawTomato(width * 0.15, height * 0.6 + bob(0) * 18 * u, 120 * u, 0);
@@ -136,17 +138,17 @@ function drawTitle(dt, u) {
   // the space key fills up while you hold it
   const kx = width / 2, ky = height * 0.74, kw = 340 * u, kh = 84 * u;
   noStroke(); rectMode(CENTER);
-  fill(...C.brown); rect(kx, ky + 8 * u, kw, kh, 22 * u);
-  fill(...C.white); rect(kx, ky + (held ? 5 * u : 0), kw, kh, 22 * u);
+  fill(...C.lip); rect(kx, ky + 8 * u, kw, kh, 22 * u);
+  fill(...C.panel); rect(kx, ky + (held ? 5 * u : 0), kw, kh, 22 * u);
   if (p > 0) {
     rectMode(CORNER); fill(...C.yolk);
     rect(kx - kw / 2, ky - kh / 2 + (held ? 5 * u : 0), kw * p, kh, 22 * u);
     rectMode(CENTER);
   }
-  noFill(); stroke(...C.brown); strokeWeight(4 * u);
+  noFill(); stroke(...C.edge); strokeWeight(4 * u);
   rect(kx, ky + (held ? 5 * u : 0), kw, kh, 22 * u);
   rectMode(CORNER);
-  noStroke(); fill(...C.brown); textAlign(CENTER, CENTER); textStyle(BOLD); textSize(30 * u);
+  noStroke(); fill(...C.ink); textAlign(CENTER, CENTER); textStyle(BOLD); textSize(30 * u);
   text('space', kx, ky + (held ? 5 * u : 0) - 2 * u);
   textStyle(NORMAL); textSize(20 * u);
   text('hold to start cooking!', kx, ky + kh / 2 + 36 * u);
@@ -163,7 +165,7 @@ function drawTitle(dt, u) {
 function drawReady(u) {
   // "let's cook!" over the first picture, then go
   drawFrame(0, 0, 1);
-  noStroke(); fill(255, 246, 226, 160); rect(0, 0, width, height);
+  noStroke(); fill(0, 0, 0, 150); rect(0, 0, width, height);
   const s = easeOutBack(min(1, stateClock / 0.4));
   drawBouncy("let's cook!", width / 2, height * 0.45, 120 * u * s, u);
   if (stateClock > 1.4) startDay();
@@ -239,7 +241,7 @@ function updateCutState() {
 
 function drawCut(u) {
   // a quick bright card: what's next
-  drawGingham(u);
+  drawBackdrop(u);
   const last = sceneIdx + 1 >= SCENES.length;
   const s = easeOutBack(min(1, stateClock / 0.35));
   if (last) drawBouncy('done!', width / 2, height * 0.47, 110 * u * s, u);
@@ -254,14 +256,14 @@ function drawEnd(u) {
   // the dinner, with a ribbon and confetti
   const last = SCENES.length - 1;
   drawFrame(last, SCENES[last].n - 1, 1);
-  noStroke(); fill(255, 246, 226, 90); rect(0, 0, width, height);
+  noStroke(); fill(0, 0, 0, 90); rect(0, 0, width, height);
   if (random() < 0.15) burstConfetti(random(width), -10 * u, 4, u);
 
   const s = easeOutBack(min(1, stateClock / 0.5));
   drawRibbon(width / 2, height * 0.3, 760 * u * s, 130 * u * s, u);
   drawBouncy('dinner is served!', width / 2, height * 0.3 - 4 * u, 78 * u * s, u, true);
   if (stateClock > 1.2) {
-    drawPill('press space to play again', width / 2, height * 0.8 + bob(0) * 6 * u, 22 * u, u, C.yolk);
+    drawPill('press space to play again', width / 2, height * 0.8 + bob(0) * 6 * u, 22 * u, u);
   }
 }
 
@@ -351,10 +353,10 @@ function drawKeys(keys, u, nextIdx = -1) {
     const w = (k.wide ? 300 : 80) * u, h = 80 * u, depth = 8 * u;
     const y = k.y + (down ? depth - 3 * u : next ? bob(0) * 4 * u : 0);
     noStroke();
-    fill(...C.brown); rect(k.x, k.y + depth, w, h, 18 * u);
-    fill(...(next ? C.yolk : down ? [255, 232, 190] : C.white)); rect(k.x, y, w, h, 18 * u);
-    noFill(); stroke(...C.brown); strokeWeight(4 * u); rect(k.x, y, w, h, 18 * u);
-    noStroke(); fill(...C.brown); textAlign(CENTER, CENTER); textStyle(BOLD); textSize((k.wide ? 28 : 36) * u);
+    fill(...C.lip); rect(k.x, k.y + depth, w, h, 18 * u);
+    fill(...(next ? C.yolk : down ? [70, 70, 70] : C.panel)); rect(k.x, y, w, h, 18 * u);
+    noFill(); stroke(...C.edge); strokeWeight(4 * u); rect(k.x, y, w, h, 18 * u);
+    noStroke(); fill(...(next ? C.black : C.ink)); textAlign(CENTER, CENTER); textStyle(BOLD); textSize((k.wide ? 28 : 36) * u);
     text(keyLabel(k.code), k.x, y - 3 * u);
     textStyle(NORMAL);
   });
@@ -366,12 +368,12 @@ function drawStepLabel(s, u) {
   textSize(24 * u); textStyle(BOLD);
   const label = s.caption;
   const w = textWidth(label) + 84 * u, h = 50 * u, x = 24 * u, y = 22 * u;
-  noStroke(); fill(...C.brown); rect(x, y + 5 * u, w, h, h / 2);
-  fill(...C.cream); rect(x, y, w, h, h / 2);
+  noStroke(); fill(...C.lip); rect(x, y + 5 * u, w, h, h / 2);
+  fill(...C.panel); rect(x, y, w, h, h / 2);
   fill(...C.red); circle(x + h / 2, y + h / 2, h - 12 * u);
   fill(...C.white); textAlign(CENTER, CENTER); textSize(20 * u);
   text(sceneIdx + 1, x + h / 2, y + h / 2 - 2 * u);
-  fill(...C.brown); textAlign(LEFT, CENTER); textSize(24 * u);
+  fill(...C.ink); textAlign(LEFT, CENTER); textSize(24 * u);
   text(label, x + h + 4 * u, y + h / 2 - 2 * u);
   textStyle(NORMAL);
 }
@@ -382,11 +384,11 @@ function drawTimer(u) {
   const r = 40 * u, x = width - 24 * u - r, y = 22 * u + r;
   const hurry = left < 3;
   const pulse = hurry ? 1 + 0.08 * sin(clock * 18) : 1;
-  noStroke(); fill(...C.brown); circle(x, y + 5 * u, r * 2 * pulse);
-  fill(...C.cream); circle(x, y, r * 2 * pulse);
+  noStroke(); fill(...C.lip); circle(x, y + 5 * u, r * 2 * pulse);
+  fill(...C.panel); circle(x, y, r * 2 * pulse);
   fill(...(hurry ? C.red : C.green));
   arc(x, y, (r * 2 - 14 * u) * pulse, (r * 2 - 14 * u) * pulse, -HALF_PI, -HALF_PI + TWO_PI * (left / sceneTime), PIE);
-  fill(...C.white); stroke(...C.brown); strokeWeight(5 * u); textStyle(BOLD);
+  fill(...C.white); stroke(...C.black); strokeWeight(5 * u); textStyle(BOLD);
   textAlign(CENTER, CENTER); textSize(32 * u);
   text(ceil(left), x, y - 2 * u);
   noStroke(); textStyle(NORMAL);
@@ -406,13 +408,9 @@ function drawShade(u) {
 function bob(phase) { return sin(clock * 5 + phase); }
 function easeOutBack(t) { const c = 1.9; return 1 + (c + 1) * pow(t - 1, 3) + c * pow(t - 1, 2); }
 
-function drawGingham(u) {
-  // a red and cream checked tablecloth, drifting slowly
-  background(...C.cream);
-  const cell = 64 * u, off = (clock * 12 * u) % (cell * 2);
-  noStroke(); fill(232, 68, 58, 45);
-  for (let x = -cell * 2 + off; x < width; x += cell * 2) rect(x, 0, cell, height);
-  for (let y = -cell * 2 + off; y < height; y += cell * 2) rect(0, y, width, cell);
+function drawBackdrop(u) {
+  // black theme: a plain black background
+  background(...C.bg);
 }
 
 function drawBouncy(str, x, y, size, u, white = false) {
@@ -424,7 +422,7 @@ function drawBouncy(str, x, y, size, u, white = false) {
   strokeJoin(ROUND);
   [...str].forEach((ch, i) => {
     const dy = sin(clock * 6 - i * 0.55) * size * 0.07;
-    stroke(...C.brown); strokeWeight(size * 0.13);
+    stroke(...C.black); strokeWeight(size * 0.13);
     fill(...(white ? C.white : C.red));
     text(ch, cx, y + dy);
     cx += textWidth(ch);
@@ -432,14 +430,14 @@ function drawBouncy(str, x, y, size, u, white = false) {
   noStroke(); textStyle(NORMAL);
 }
 
-function drawPill(str, x, y, size, u, bg = C.white) {
+function drawPill(str, x, y, size, u, bg = C.panel) {
   textSize(size); textStyle(BOLD);
   const w = textWidth(str) + size * 1.8, h = size * 2;
   rectMode(CENTER); noStroke();
-  fill(...C.brown); rect(x, y + 4 * u, w, h, h / 2);
+  fill(...C.lip); rect(x, y + 4 * u, w, h, h / 2);
   fill(...bg); rect(x, y, w, h, h / 2);
   rectMode(CORNER);
-  fill(...C.brown); textAlign(CENTER, CENTER);
+  fill(...C.ink); textAlign(CENTER, CENTER);
   text(str, x, y - size * 0.08);
   textStyle(NORMAL);
 }
@@ -459,7 +457,7 @@ function drawRibbon(x, y, w, h, u) {
     vertex(tx - side * h * 0.5, y + h * 0.4);
     endShape(CLOSE);
   }
-  fill(...C.brown); rect(x, y + 6 * u, w, h, 16 * u);
+  fill(...C.lip); rect(x, y + 6 * u, w, h, 16 * u);
   fill(...C.red); rect(x, y, w, h, 16 * u);
   rectMode(CORNER);
 }
